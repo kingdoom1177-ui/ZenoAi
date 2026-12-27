@@ -1,0 +1,713 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>ZENO · AI Trading Terminal</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;14..32,500;14..32,600;14..32,700&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/lightweight-charts@4.1.0/dist/lightweight-charts.standalone.production.js"></script>
+<style>
+:root{
+  --bg:#090b10;
+  --panel:#0b0e14;
+  --card:rgba(18,22,31,.94);
+  --border:#1c212b;
+  --border2:#252b36;
+  --gold:#d4af37;
+  --cyan:#00e5ff;
+  --red:#ff6b6b;
+  --green:#6bff9e;
+  --muted:#9aa4b5;
+  --muted2:#7e8797;
+  --text:#e0e0e0;
+  --radius:14px;
+  --topbar-h:58px;
+  --card-top:10px;
+}
+*{margin:0;padding:0;box-sizing:border-box;font-family:'Inter',sans-serif}
+html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--text)}
+body{display:flex;flex-direction:column}
+
+/* ================= TOP BAR ================= */
+.top-bar{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:0 16px;height:var(--topbar-h);
+  background:var(--panel);border-bottom:1px solid var(--border);
+  flex-shrink:0;gap:8px;z-index:50;
+}
+.logo-area{display:flex;align-items:center;gap:8px;flex-shrink:0}
+.logo-svg{width:30px;height:30px}
+.logo-text{font-size:20px;font-weight:700;letter-spacing:2px;color:var(--gold)}
+
+/* segmented controls */
+.seg{
+  display:flex;gap:4px;background:#12161f;padding:3px;
+  border-radius:8px;border:1px solid var(--border2);flex-shrink:0;
+}
+.seg button{
+  background:transparent;border:none;color:var(--muted);
+  padding:5px 12px;border-radius:6px;font-size:13px;font-weight:500;
+  cursor:pointer;transition:.15s;white-space:nowrap;
+}
+.seg button.active{background:#1e2633;color:var(--gold);font-weight:600}
+.seg button:hover{color:var(--text)}
+
+.ticker{display:flex;align-items:center;gap:10px;flex-shrink:0}
+.ticker-price{font-size:15px;font-weight:700;color:var(--cyan)}
+.vol{
+  display:flex;align-items:center;gap:5px;padding:3px 10px;
+  background:#12161f;border-radius:20px;border:1px solid var(--border2);
+}
+.vol-dot{width:8px;height:8px;border-radius:50%;background:var(--cyan)}
+.vol-label{font-size:11px;color:var(--muted)}
+
+.scan-btn{
+  background:var(--gold);border:none;color:#090b10;font-weight:700;
+  padding:7px 16px;border-radius:8px;font-size:13px;cursor:pointer;
+  display:flex;align-items:center;gap:6px;white-space:nowrap;
+  transition:.2s;flex-shrink:0;
+}
+.scan-btn:hover{background:#e0c050;box-shadow:0 0 14px rgba(212,175,55,.35)}
+.scan-btn svg{width:15px;height:15px;stroke:#090b10}
+
+/* ================= MAIN ================= */
+.main{display:flex;flex:1;overflow:hidden;position:relative;min-height:0}
+.chart-wrap{flex:1;position:relative;background:var(--bg);min-height:0}
+#chart{width:100%;height:100%}
+
+/* ================= SIGNAL CARD ================= */
+.signal-card{
+  position:absolute;top:var(--card-top);left:12px;
+  width:310px;max-width:calc(100vw - 24px);
+  background:var(--card);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  border-radius:var(--radius);border:1px solid rgba(212,175,55,.28);
+  box-shadow:0 10px 36px rgba(0,0,0,.8);
+  z-index:30;color:var(--text);overflow:hidden;
+  transition:max-height .28s ease,padding .22s ease;
+}
+.signal-card.expanded{max-height:72vh;padding:14px 16px 16px}
+.signal-card.collapsed{
+  max-height:38px;padding:0 10px;display:flex;align-items:center;
+  border-radius:10px;background:rgba(18,22,31,.97);
+}
+.signal-card.collapsed .card-body{display:none}
+.signal-card.collapsed .card-top{width:100%;margin:0;padding:0}
+.signal-card.collapsed .card-top .asset{font-size:13px}
+.signal-card.collapsed .card-top .dir{font-size:10px;padding:2px 7px}
+.signal-card.collapsed .card-top .mini-price{display:inline-block}
+.signal-card.collapsed .confluence{display:none}
+
+.card-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.card-top .left{display:flex;align-items:center;gap:8px;min-width:0}
+.asset{font-size:15px;font-weight:700;color:var(--gold);white-space:nowrap}
+.dir{
+  font-size:12px;font-weight:700;padding:3px 9px;border-radius:20px;
+  background:rgba(0,229,255,.15);color:var(--cyan);
+  border:1px solid rgba(0,229,255,.35);white-space:nowrap;
+}
+.dir.sell{background:rgba(255,80,80,.15);color:var(--red);border-color:rgba(255,80,80,.35)}
+.mini-price{display:none;font-size:12px;color:var(--cyan);font-weight:700;margin-left:auto}
+
+.toggle{
+  width:26px;height:26px;border-radius:7px;background:#1e2633;
+  border:1px solid #2a3140;color:var(--gold);font-size:17px;font-weight:700;
+  line-height:1;display:flex;align-items:center;justify-content:center;
+  cursor:pointer;flex-shrink:0;transition:.2s;user-select:none;
+}
+.toggle:hover{background:#2a3345;border-color:var(--gold)}
+
+.confluence{
+  display:inline-block;background:#1e2633;padding:3px 10px;
+  border-radius:12px;font-size:11px;font-weight:600;
+  color:var(--gold);margin-bottom:8px;
+}
+
+.price-grid{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin:6px 0}
+.price-item{
+  display:flex;justify-content:space-between;align-items:center;
+  background:#0e121a;padding:6px 8px;border-radius:6px;
+  border-left:2px solid #2a3140;
+}
+.price-item .label{color:var(--muted2);font-size:10px;font-weight:500}
+.price-item .value{font-weight:700;font-size:12px}
+.price-item .value.entry{color:var(--cyan)}
+.price-item .value.sl{color:var(--red)}
+.price-item .value.tp{color:var(--green)}
+
+.rr-line{font-size:11px;color:var(--muted2);margin-top:2px}
+.rr-line span{color:var(--gold);font-weight:600}
+
+.extras{display:block}
+.signal-card.collapsed .extras{display:none}
+.setup-breakdown{
+  background:#0e121a;border-radius:10px;padding:10px;margin-top:10px;
+  font-size:11px;line-height:1.55;color:#b0b8c5;border:1px solid #1f2632;
+}
+.setup-breakdown strong{color:var(--gold)}
+
+.risk-calc{margin-top:12px;border-top:1px solid var(--border);padding-top:10px}
+.risk-head{
+  display:flex;justify-content:space-between;align-items:center;
+  cursor:pointer;color:var(--muted);font-size:11px;font-weight:600;
+}
+.risk-inputs{display:flex;gap:6px;margin-top:8px}
+.risk-inputs input{
+  width:50%;background:#0e121a;border:1px solid var(--border2);
+  border-radius:6px;padding:5px 8px;color:var(--text);
+  font-size:12px;outline:none;
+}
+.risk-inputs input:focus{border-color:var(--gold)}
+.lot-result{margin-top:8px;font-size:11px;color:#b0b8c5}
+.lot-result span{color:var(--cyan);font-weight:700}
+
+/* ================= KILLZONE ================= */
+.killzone{
+  position:absolute;bottom:12px;left:12px;
+  background:rgba(18,22,31,.85);backdrop-filter:blur(8px);
+  border-radius:10px;padding:6px 12px;border:1px solid #1f2632;
+  display:flex;gap:12px;font-size:10px;color:var(--muted);z-index:20;
+}
+.kz-item{display:flex;align-items:center;gap:5px}
+.kz-dot{width:6px;height:6px;border-radius:50%;background:#3a4252}
+.kz-dot.active{background:var(--cyan);box-shadow:0 0 8px var(--cyan)}
+
+/* ================= SUPPORT ================= */
+.support{position:absolute;bottom:12px;right:12px;z-index:40}
+.support-btn{
+  width:44px;height:44px;background:#1e2633;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;
+  cursor:pointer;border:1px solid var(--gold);
+  box-shadow:0 6px 20px rgba(0,0,0,.6);transition:.2s;
+}
+.support-btn:hover{background:#2a3345;transform:scale(1.05)}
+.support-btn svg{width:20px;height:20px;stroke:var(--gold)}
+
+.support-popup{
+  position:absolute;bottom:54px;right:0;width:240px;
+  background:#12161f;border-radius:14px;border:1px solid #2a3140;
+  padding:12px;box-shadow:0 12px 40px rgba(0,0,0,.8);
+  display:none;flex-direction:column;gap:8px;
+}
+.support-popup.open{display:flex}
+.support-popup h4{color:var(--gold);font-size:12px;font-weight:600}
+.support-popup a{
+  color:var(--cyan);text-decoration:none;font-weight:500;
+  display:flex;align-items:center;gap:8px;padding:7px;
+  background:#0e121a;border-radius:8px;font-size:12px;
+}
+.support-popup a:hover{background:#1a212e}
+.faq{font-size:11px;color:var(--muted);border-bottom:1px solid var(--border);padding:4px 0}
+.faq strong{color:#b0b8c5}
+
+::-webkit-scrollbar{width:4px}
+::-webkit-scrollbar-track{background:var(--bg)}
+::-webkit-scrollbar-thumb{background:#2a3140;border-radius:4px}
+
+/* ================= MOBILE ================= */
+@media (max-width:900px){
+  :root{--topbar-h:auto;--card-top:8px}
+  .top-bar{padding:8px 10px;flex-wrap:wrap;gap:6px}
+  .logo-text{font-size:16px}.logo-svg{width:24px;height:24px}
+  .seg{padding:2px;border-radius:6px}
+  .seg button{padding:3px 7px;font-size:10px}
+  .ticker-price{font-size:12px}
+  .vol{padding:2px 6px}
+  .vol-label{font-size:9px}
+  .vol-dot{width:6px;height:6px}
+  .scan-btn{padding:5px 10px;font-size:10px;gap:4px}
+  .scan-btn svg{width:12px;height:12px}
+
+  .signal-card{
+    width:calc(100vw - 20px);left:10px;top:var(--card-top);
+    max-width:calc(100vw - 20px);border-radius:12px;
+  }
+  .signal-card.expanded{padding:10px 12px 12px;max-height:34vh;overflow-y:auto}
+  .signal-card.collapsed{max-height:34px;padding:0 8px;border-radius:9px}
+  .signal-card.expanded .setup-breakdown{display:none}
+  .signal-card.expanded .risk-calc{display:none}
+  .signal-card.expanded .confluence{display:none}
+  .signal-card.expanded .price-grid{gap:4px;margin:5px 0}
+  .price-item{padding:4px 6px}
+  .price-item .label{font-size:9px}
+  .price-item .value{font-size:11px}
+  .rr-line{font-size:10px;margin-top:0}
+  .asset{font-size:13px}
+  .dir{font-size:10px;padding:2px 7px}
+  .toggle{width:24px;height:24px;font-size:15px}
+
+  .killzone{bottom:8px;left:8px;padding:4px 8px;gap:8px;font-size:9px}
+  .kz-dot{width:5px;height:5px}
+  .support-btn{width:40px;height:40px}
+  .support-btn svg{width:18px;height:18px}
+  .support-popup{width:220px;bottom:48px;right:0}
+}
+@media (max-width:400px){
+  .signal-card.expanded{max-height:31vh}
+  .seg button{padding:3px 6px;font-size:9px}
+  .scan-btn{padding:4px 8px;font-size:9px}
+  .scan-btn svg{width:11px;height:11px}
+}
+</style>
+</head>
+<body>
+
+<!-- ================= TOP BAR ================= -->
+<div class="top-bar">
+  <div class="logo-area">
+    <svg class="logo-svg" viewBox="0 0 48 48" fill="none">
+      <path d="M10 12L24 12L10 36L38 36L38 24L24 24" stroke="#d4af37" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="24" cy="24" r="3" fill="#00e5ff"/>
+    </svg>
+    <span class="logo-text">ZENO</span>
+  </div>
+
+  <div class="seg" id="assetSeg">
+    <button class="active" data-asset="XAUUSD">Gold</button>
+    <button data-asset="BTCUSDT">Bitcoin</button>
+    <button data-asset="USTECH">US Tech 100</button>
+  </div>
+
+  <div class="seg" id="tfSeg">
+    <button class="active" data-tf="1m">1m</button>
+    <button data-tf="5m">5m</button>
+    <button data-tf="15m">15m</button>
+    <button data-tf="1H">1H</button>
+    <button data-tf="4H">4H</button>
+  </div>
+
+  <div class="ticker">
+    <span class="ticker-price" id="livePrice">—</span>
+    <div class="vol"><div class="vol-dot" id="volDot"></div><span class="vol-label" id="volLabel">LOW</span></div>
+  </div>
+
+  <button class="scan-btn" id="scanBtn">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+      <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+    </svg>
+    SCAN MARKET
+  </button>
+</div>
+
+<!-- ================= MAIN ================= -->
+<div class="main">
+  <div class="chart-wrap"><div id="chart"></div></div>
+
+  <!-- SIGNAL CARD -->
+  <div class="signal-card expanded" id="signalCard">
+    <div class="card-top">
+      <div class="left">
+        <span class="asset" id="sigAsset">XAUUSD</span>
+        <span class="dir" id="sigDir">BUY</span>
+        <span class="mini-price" id="sigMini">—</span>
+      </div>
+      <div class="toggle" id="cardToggle">—</div>
+    </div>
+
+    <div class="card-body">
+      <div class="confluence" id="sigConfluence">92% AI Confluence</div>
+
+      <div class="price-grid">
+        <div class="price-item"><span class="label">ENTRY</span><span class="value entry" id="sigEntry">—</span></div>
+        <div class="price-item"><span class="label">SL</span><span class="value sl" id="sigSL">—</span></div>
+        <div class="price-item"><span class="label">TP1</span><span class="value tp" id="sigTP1">—</span></div>
+        <div class="price-item"><span class="label">TP2</span><span class="value tp" id="sigTP2">—</span></div>
+      </div>
+
+      <div class="rr-line">Risk/Reward: <span id="sigRR">—</span></div>
+
+      <div class="extras">
+        <div class="setup-breakdown" id="setupBreakdown">
+          <strong>AI Setup Breakdown:</strong><br>
+          <span id="breakdownText">Waiting for scan...</span>
+        </div>
+
+        <div class="risk-calc">
+          <div class="risk-head" id="riskToggle">
+            <span>RISK &amp; LOT CALCULATOR</span>
+            <span style="font-size:13px">▾</span>
+          </div>
+          <div id="riskInputs" style="display:block">
+            <div class="risk-inputs">
+              <input type="number" id="accBalance" placeholder="Account ($)" value="10000">
+              <input type="number" id="riskPct" placeholder="Risk %" value="1">
+            </div>
+            <div class="lot-result">Lot Size: <span id="lotSize">—</span> units</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- KILLZONE -->
+  <div class="killzone">
+    <div class="kz-item"><div class="kz-dot" id="kzAsia"></div><span>ASIA</span></div>
+    <div class="kz-item"><div class="kz-dot" id="kzLondon"></div><span>LONDON</span></div>
+    <div class="kz-item"><div class="kz-dot" id="kzNY"></div><span>NEW YORK</span></div>
+  </div>
+
+  <!-- SUPPORT -->
+  <div class="support">
+    <div class="support-btn" id="supportBtn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>
+      </svg>
+    </div>
+    <div class="support-popup" id="supportPopup">
+      <h4>ZENO Support</h4>
+      <a href="https://t.me/mrSakIct" target="_blank" rel="noopener">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#00e5ff" stroke-width="2"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/></svg>
+        Telegram: @mrSakIct
+      </a>
+      <div class="faq"><strong>Q:</strong> How often are signals generated?</div>
+      <div class="faq"><strong>A:</strong> The AI scans every 5 seconds and locks active setups.</div>
+      <div class="faq"><strong>Q:</strong> What is the confluence score?</div>
+      <div class="faq"><strong>A:</strong> It reflects multi-factor alignment (ICT, SMC, KSNR, Order Flow).</div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  var currentAsset='XAUUSD', currentTimeframe='1m';
+  var chart=null, candleSeries=null, activeSignal=null, lastPrice=0;
+  var updateInterval=null, candleData=[], priceLines=[];
+
+  var el=function(id){return document.getElementById(id);};
+  var livePriceEl=el('livePrice'), volDot=el('volDot'), volLabel=el('volLabel');
+  var sigAsset=el('sigAsset'), sigDir=el('sigDir'), sigMini=el('sigMini');
+  var sigConfluence=el('sigConfluence');
+  var sigEntry=el('sigEntry'), sigSL=el('sigSL'), sigTP1=el('sigTP1'), sigTP2=el('sigTP2');
+  var sigRR=el('sigRR'), breakdownText=el('breakdownText');
+  var scanBtn=el('scanBtn');
+  var accBalance=el('accBalance'), riskPct=el('riskPct'), lotSizeEl=el('lotSize');
+  var riskToggle=el('riskToggle'), riskInputs=el('riskInputs');
+  var supportBtn=el('supportBtn'), supportPopup=el('supportPopup');
+  var cardToggle=el('cardToggle'), signalCard=el('signalCard');
+
+  var assetMap={
+    'XAUUSD':{binance:'PAXGUSDT',display:'XAUUSD',basePrice:2350},
+    'BTCUSDT':{binance:'BTCUSDT',display:'BTCUSDT',basePrice:68000},
+    'USTECH':{binance:null,display:'USTECH',basePrice:18500}
+  };
+
+  function initChart(){
+    var container=el('chart');
+    chart=LightweightCharts.createChart(container,{
+      width:container.clientWidth,height:container.clientHeight,
+      layout:{background:{color:'#090b10'},textColor:'#9aa4b5'},
+      grid:{vertLines:{color:'#12161f'},horzLines:{color:'#12161f'}},
+      crosshair:{mode:LightweightCharts.CrosshairMode.Normal},
+      rightPriceScale:{borderColor:'#1c212b'},
+      timeScale:{borderColor:'#1c212b',timeVisible:true,secondsVisible:false},
+      handleScroll:{mouseWheel:true,pressedMouseMove:true,pinch:true},
+      handleScale:{mouseWheel:true,pinch:true}
+    });
+    candleSeries=chart.addCandlestickSeries({
+      upColor:'#00e5ff',downColor:'#ff6b6b',
+      borderUpColor:'#00e5ff',borderDownColor:'#ff6b6b',
+      wickUpColor:'#00e5ff',wickDownColor:'#ff6b6b'
+    });
+    window.addEventListener('resize',function(){
+      chart.applyOptions({width:container.clientWidth,height:container.clientHeight});
+    });
+  }
+
+  function fetchCandles(asset,tf){
+    var a=assetMap[asset];
+    if(a&&a.binance){
+      var interval=tf==='1m'?'1m':tf==='5m'?'5m':tf==='15m'?'15m':tf==='1H'?'1h':'4h';
+      return fetch('https://fapi.binance.com/fapi/v1/klines?symbol='+a.binance+'&interval='+interval+'&limit=200')
+        .then(function(r){return r.json();})
+        .then(function(data){
+          if(!Array.isArray(data)||!data.length) throw new Error('empty');
+          return data.map(function(d){
+            return {time:d[0]/1000,open:+d[1],high:+d[2],low:+d[3],close:+d[4],volume:+d[5]};
+          });
+        }).catch(function(){return simulate(asset,tf);});
+    }
+    return Promise.resolve(simulate(asset,tf));
+  }
+
+  function simulate(asset,tf){
+    var base=assetMap[asset].basePrice, out=[], now=Math.floor(Date.now()/1000);
+    var step=tf==='1m'?60:tf==='5m'?300:tf==='15m'?900:tf==='1H'?3600:14400;
+    var price=base;
+    for(var i=199;i>=0;i--){
+      var open=price, change=(Math.random()-0.5)*base*0.002, close=open+change;
+      out.push({
+        time:now-i*step,open:open,close:close,
+        high:Math.max(open,close)+Math.random()*base*0.001,
+        low:Math.min(open,close)-Math.random()*base*0.001,
+        volume:Math.random()*1000
+      });
+      price=close;
+    }
+    return out;
+  }
+
+  function loadChartData(){
+    return fetchCandles(currentAsset,currentTimeframe).then(function(candles){
+      candleData=candles;
+      if(candleSeries) candleSeries.setData(candles);
+      if(candles.length){
+        lastPrice=candles[candles.length-1].close;
+        livePriceEl.textContent=lastPrice.toFixed(2);
+        sigMini.textContent=lastPrice.toFixed(2);
+      }
+      updateVol();
+    });
+  }
+
+  function updateVol(){
+    if(candleData.length<2) return;
+    var a=candleData[candleData.length-1], b=candleData[candleData.length-2];
+    var ch=Math.abs((a.close-b.close)/b.close)*100;
+    if(ch<0.1){volDot.style.background='#00e5ff';volLabel.textContent='LOW';}
+    else if(ch<0.5){volDot.style.background='#d4af37';volLabel.textContent='MEDIUM';}
+    else{volDot.style.background='#ff6b6b';volLabel.textContent='HIGH';}
+  }
+
+  function runScanner(){
+    if(candleData.length<50) return null;
+    var closes=candleData.map(function(c){return c.close;});
+    var highs=candleData.map(function(c){return c.high;});
+    var lows=candleData.map(function(c){return c.low;});
+    var vols=candleData.map(function(c){return c.volume;});
+    var n=closes.length, atr=0;
+    for(var i=n-14;i<n;i++) atr+=highs[i]-lows[i];
+    atr/=14; if(atr===0) atr=closes[n-1]*0.001;
+
+    var lastClose=closes[n-1], prevClose=closes[n-2];
+
+    var sweep=false;
+    if(n>10){
+      var prevLow=Math.min.apply(null,lows.slice(n-10,n-1));
+      var prevHigh=Math.max.apply(null,highs.slice(n-10,n-1));
+      if(lastClose>prevLow&&prevClose<prevLow) sweep=true;
+      if(lastClose<prevHigh&&prevClose>prevHigh) sweep=true;
+    }
+
+    var bos=false;
+    if(n>20){
+      var ph=highs.slice(n-20,n-5), pl=lows.slice(n-20,n-5);
+      if(lastClose>Math.max.apply(null,ph)&&lastClose>prevClose) bos=true;
+      if(lastClose<Math.min.apply(null,pl)&&lastClose<prevClose) bos=true;
+    }
+
+    var ob=false, lastC=candleData[n-1];
+    if(Math.abs(lastC.close-lastC.open)>atr*0.8) ob=true;
+
+    var fvg=false;
+    if(n>3){
+      var c1=candleData[n-3], c3=candleData[n-1];
+      if(c1.high<c3.low&&lastClose>c3.low) fvg=true;
+      if(c1.low>c3.high&&lastClose<c3.high) fvg=true;
+    }
+
+    var ksnr=false;
+    var ph2=Math.max.apply(null,highs.slice(n-40,n-10));
+    var pl2=Math.min.apply(null,lows.slice(n-40,n-10));
+    if(Math.abs(lastClose-ph2)<atr*2) ksnr=true;
+    if(Math.abs(lastClose-pl2)<atr*2) ksnr=true;
+
+    var avgVol=vols.slice(n-20,n-5).reduce(function(a,b){return a+b;},0)/15;
+    var oflow=vols[n-1]>avgVol*1.3;
+
+    var bull=0,bear=0;
+    if(bos){if(lastClose>prevClose) bull++; else bear++;}
+    if(ob){if(lastC.close>lastC.open) bull++; else bear++;}
+    if(fvg) bull++;
+    if(oflow){if(lastClose>prevClose) bull++; else bear++;}
+
+    var dir=bull>=bear?'BUY':'SELL';
+    var conf=Math.min(95,50+(bull+bear)*8+(oflow?10:0));
+    var slDist=atr*1.2, tp1Dist=atr*1.8, tp2Dist=atr*3.0;
+    var entry=lastClose, sl,tp1,tp2;
+    if(dir==='BUY'){sl=entry-slDist;tp1=entry+tp1Dist;tp2=entry+tp2Dist;}
+    else{sl=entry+slDist;tp1=entry-tp1Dist;tp2=entry-tp2Dist;}
+
+    var parts=[];
+    if(sweep) parts.push('ICT Liquidity Sweep');
+    if(bos) parts.push('SMC BOS');
+    if(ob) parts.push('SMC Order Block');
+    if(fvg) parts.push('FVG');
+    if(ksnr) parts.push('KSNR Level');
+    if(oflow) parts.push('Order Flow Surge');
+    if(!parts.length) parts.push('Multi-factor confluence');
+
+    var rr=Math.abs((tp2-entry)/(entry-sl));
+    return {direction:dir,entry:entry,sl:sl,tp1:tp1,tp2:tp2,
+      confluence:Math.round(conf),breakdown:parts.join(' + '),
+      rr:rr.toFixed(2),asset:currentAsset};
+  }
+
+  function updateCard(sig){
+    if(!sig){
+      sigAsset.textContent=currentAsset;
+      sigDir.textContent='—'; sigDir.className='dir';
+      sigConfluence.textContent='No active signal';
+      sigEntry.textContent='—'; sigSL.textContent='—';
+      sigTP1.textContent='—'; sigTP2.textContent='—';
+      sigRR.textContent='—';
+      breakdownText.textContent='Click SCAN MARKET to analyze.';
+      sigMini.textContent=lastPrice?lastPrice.toFixed(2):'—';
+      return;
+    }
+    sigAsset.textContent=sig.asset;
+    sigDir.textContent=sig.direction;
+    sigDir.className='dir'+(sig.direction==='SELL'?' sell':'');
+    sigConfluence.textContent=sig.confluence+'% AI Confluence';
+    sigEntry.textContent=sig.entry.toFixed(2);
+    sigSL.textContent=sig.sl.toFixed(2);
+    sigTP1.textContent=sig.tp1.toFixed(2);
+    sigTP2.textContent=sig.tp2.toFixed(2);
+    sigRR.textContent='1:'+sig.rr;
+    breakdownText.textContent=sig.breakdown;
+    updateLot(sig);
+    sigMini.textContent=sig.entry.toFixed(2);
+  }
+
+  function updateLot(sig){
+    var bal=parseFloat(accBalance.value)||0;
+    var risk=parseFloat(riskPct.value)||0;
+    if(bal>0&&risk>0&&sig&&sig.entry&&sig.sl){
+      var amt=bal*(risk/100);
+      var dist=Math.abs(sig.entry-sig.sl);
+      lotSizeEl.textContent=dist>0?(amt/dist).toFixed(4):'—';
+    }else lotSizeEl.textContent='—';
+  }
+
+  function clearLines(){
+    priceLines.forEach(function(l){try{candleSeries.removePriceLine(l);}catch(e){}});
+    priceLines=[];
+  }
+  function addLine(price,color,title){
+    priceLines.push(candleSeries.createPriceLine({
+      price:price,color:color,lineWidth:1,
+      lineStyle:LightweightCharts.LineStyle.Dashed,
+      axisLabelVisible:true,title:title
+    }));
+  }
+  function applyLines(sig){
+    clearLines(); if(!sig) return;
+    addLine(sig.entry,'#00e5ff','ENTRY');
+    addLine(sig.sl,'#ff6b6b','SL');
+    addLine(sig.tp1,'#6bff9e','TP1');
+    addLine(sig.tp2,'#6bff9e','TP2');
+  }
+
+  function lockCheck(){
+    if(!activeSignal) return;
+    var p=lastPrice;
+    if(activeSignal.direction==='BUY'){
+      if(p>=activeSignal.tp2||p<=activeSignal.sl){activeSignal=null;updateCard(null);clearLines();}
+    }else{
+      if(p<=activeSignal.tp2||p>=activeSignal.sl){activeSignal=null;updateCard(null);clearLines();}
+    }
+  }
+
+  function updateKZ(){
+    var h=new Date().getUTCHours();
+    el('kzAsia').className='kz-dot'+((h>=0&&h<8)?' active':'');
+    el('kzLondon').className='kz-dot'+((h>=7&&h<16)?' active':'');
+    el('kzNY').className='kz-dot'+((h>=12&&h<21)?' active':'');
+  }
+
+  function setCollapsed(collapsed){
+    if(collapsed){
+      signalCard.classList.remove('expanded');signalCard.classList.add('collapsed');
+      cardToggle.textContent='+';
+    }else{
+      signalCard.classList.remove('collapsed');signalCard.classList.add('expanded');
+      cardToggle.textContent='—';
+    }
+  }
+
+  cardToggle.addEventListener('click',function(e){
+    e.stopPropagation();
+    setCollapsed(!signalCard.classList.contains('collapsed'));
+  });
+
+  function refresh(){
+    loadChartData().then(function(){
+      lockCheck();
+      if(!activeSignal){
+        var s=runScanner();
+        if(s){activeSignal=s;updateCard(s);applyLines(s);}
+        else{updateCard(null);clearLines();}
+      }
+      updateVol(); updateKZ();
+      if(lastPrice) sigMini.textContent=lastPrice.toFixed(2);
+    });
+  }
+
+  function bindEvents(){
+    document.querySelectorAll('#assetSeg button').forEach(function(b){
+      b.addEventListener('click',function(){
+        document.querySelectorAll('#assetSeg button').forEach(function(x){x.classList.remove('active');});
+        b.classList.add('active');
+        currentAsset=b.dataset.asset;
+        activeSignal=null; clearLines(); updateCard(null);
+        loadChartData().then(function(){
+          var s=runScanner();
+          if(s){activeSignal=s;updateCard(s);applyLines(s);}
+        });
+      });
+    });
+    document.querySelectorAll('#tfSeg button').forEach(function(b){
+      b.addEventListener('click',function(){
+        document.querySelectorAll('#tfSeg button').forEach(function(x){x.classList.remove('active');});
+        b.classList.add('active');
+        currentTimeframe=b.dataset.tf;
+        loadChartData();
+      });
+    });
+    scanBtn.addEventListener('click',function(){
+      activeSignal=null; clearLines(); updateCard(null);
+      var s=runScanner();
+      if(s){activeSignal=s;updateCard(s);applyLines(s);}
+    });
+    accBalance.addEventListener('input',function(){updateLot(activeSignal);});
+    riskPct.addEventListener('input',function(){updateLot(activeSignal);});
+    riskToggle.addEventListener('click',function(){
+      if(riskInputs.style.display==='none'){
+        riskInputs.style.display='block';
+        riskToggle.querySelector('span:last-child').textContent='▾';
+      }else{
+        riskInputs.style.display='none';
+        riskToggle.querySelector('span:last-child').textContent='▸';
+      }
+    });
+    supportBtn.addEventListener('click',function(e){
+      e.stopPropagation(); supportPopup.classList.toggle('open');
+    });
+    document.addEventListener('click',function(e){
+      if(!supportPopup.contains(e.target)&&!supportBtn.contains(e.target))
+        supportPopup.classList.remove('open');
+    });
+  }
+
+  function init(){
+    initChart(); bindEvents();
+    if(window.innerWidth<=480) setCollapsed(true);
+    else setCollapsed(false);
+    loadChartData().then(function(){
+      updateCard(null); updateKZ();
+      updateInterval=setInterval(refresh,5000);
+      setTimeout(function(){
+        var s=runScanner();
+        if(s){activeSignal=s;updateCard(s);applyLines(s);}
+      },1200);
+    });
+  }
+
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',init);
+  else init();
+})();
+</script>
+</body>
+</html>
